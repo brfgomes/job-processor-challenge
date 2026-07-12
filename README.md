@@ -1,6 +1,6 @@
 # JobProcessor
 
-Um serviço de processamento de tarefas em background construído com .NET 10, MongoDB e RabbitMQ.
+Um serviço de processamento de tarefas em background construído com .NET 8, MongoDB e RabbitMQ.
 
 > Desafio técnico: expor uma API que recebe tarefas para processamento em background, processá-las com um ou mais workers, suportar retentativas com limite máximo de tentativas, lidar com concorrência entre workers de forma segura e rastrear o status da tarefa de ponta a ponta.
 
@@ -22,7 +22,7 @@ Client -> GET /jobs/{id} -> status atual, tentativas, último erro
 
 ## Stack
 
-- .NET 10 / ASP.NET Core (minimal APIs)
+- .NET 8 / ASP.NET Core (minimal APIs)
 - MongoDB (persistência e estado da tarefa)
 - RabbitMQ + MassTransit v8 (mensageria)
 - Serilog (logging estruturado), health checks
