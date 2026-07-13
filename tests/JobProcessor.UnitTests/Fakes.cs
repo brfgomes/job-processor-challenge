@@ -40,7 +40,7 @@ public sealed class FakeJobQueue : IJobQueue
 {
     public List<Guid> PublishedJobIds { get; } = [];
 
-    public Task PublishJobCreatedAsync(Guid jobId, CancellationToken cancellationToken = default)
+    public Task PublishJobCreatedAsync(Guid jobId, string type, CancellationToken cancellationToken = default)
     {
         PublishedJobIds.Add(jobId);
         return Task.CompletedTask;

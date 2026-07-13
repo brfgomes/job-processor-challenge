@@ -6,7 +6,7 @@ using JobProcessor.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddMongoPersistence(builder.Configuration);
-builder.Services.AddNoOpJobQueue();
+builder.Services.AddMessaging(builder.Configuration);
 
 builder.Services.AddScoped<CreateJobUseCase>();
 builder.Services.AddScoped<GetJobStatusUseCase>();
