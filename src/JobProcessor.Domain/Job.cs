@@ -71,6 +71,15 @@ public class Job
         LastError = error;
     }
 
+    // For errors that no retry can fix (e.g. unknown job type): goes straight to Failed
+    // without touching Attempts, since no execution attempt actually happened.
+    public void MarkAsFailedPermanently(string error)
+    {
+        TransitionTo(JobStatus.Failed);
+
+        LastError = error;
+    }
+
     private void TransitionTo(JobStatus target)
     {
         if (!AllowedTransitions[Status].Contains(target))

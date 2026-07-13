@@ -128,6 +128,27 @@ public class JobTests
     }
 
     [Fact]
+    public void MarkAsFailedPermanently_FromProcessing_TransitionsToFailedWithoutConsumingAttempts()
+    {
+        var job = CreateJob(maxAttempts: 3);
+        job.MarkAsProcessing();
+
+        job.MarkAsFailedPermanently("unknown job type");
+
+        Assert.Equal(JobStatus.Failed, job.Status);
+        Assert.Equal(0, job.Attempts);
+        Assert.Equal("unknown job type", job.LastError);
+    }
+
+    [Fact]
+    public void MarkAsFailedPermanently_FromPending_Throws()
+    {
+        var job = CreateJob();
+
+        Assert.Throws<InvalidJobTransitionException>(() => job.MarkAsFailedPermanently("boom"));
+    }
+
+    [Fact]
     public void MarkAsProcessing_FromProcessing_Throws()
     {
         var job = CreateJob();
