@@ -1,4 +1,5 @@
 using JobProcessor.Application.Abstractions;
+using JobProcessor.Infrastructure.Messaging;
 using JobProcessor.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,12 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IJobRepository, MongoJobRepository>();
 
+        return services;
+    }
+
+    public static IServiceCollection AddNoOpJobQueue(this IServiceCollection services)
+    {
+        services.AddSingleton<IJobQueue, NoOpJobQueue>();
         return services;
     }
 }
