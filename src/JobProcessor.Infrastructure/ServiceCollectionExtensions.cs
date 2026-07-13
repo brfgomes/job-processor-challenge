@@ -1,6 +1,7 @@
 using JobProcessor.Application.Abstractions;
 using JobProcessor.Infrastructure.Messaging;
 using JobProcessor.Infrastructure.Persistence;
+using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -37,9 +38,33 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddNoOpJobQueue(this IServiceCollection services)
+    public static IServiceCollection AddMessaging(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IJobQueue, NoOpJobQueue>();
+        services.AddOptions<RabbitMqOptions>()
+            .Bind(configuration.GetSection(RabbitMqOptions.SectionName))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Host), "RabbitMq:Host must be configured.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Username), "RabbitMq:Username must be configured.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Password), "RabbitMq:Password must be configured.")
+            .ValidateOnStart();
+
+        services.AddMassTransit(busConfigurator =>
+        {
+            busConfigurator.UsingRabbitMq((context, busFactoryConfigurator) =>
+            {
+                var options = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+
+                busFactoryConfigurator.Host(options.Host, options.VirtualHost, hostConfigurator =>
+                {
+                    hostConfigurator.Username(options.Username);
+                    hostConfigurator.Password(options.Password);
+                });
+
+                busFactoryConfigurator.ConfigureEndpoints(context);
+            });
+        });
+
+        services.AddScoped<IJobQueue, MassTransitJobQueue>();
+
         return services;
     }
 }

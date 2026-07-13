@@ -11,7 +11,7 @@ public sealed class CreateJobUseCase(IJobRepository repository, IJobQueue queue)
         var job = Job.Create(request.Type, request.Payload);
 
         await repository.InsertAsync(job, cancellationToken);
-        await queue.PublishJobCreatedAsync(job.Id, cancellationToken);
+        await queue.PublishJobCreatedAsync(job.Id, job.Type, cancellationToken);
 
         return JobResponse.FromDomain(job);
     }
