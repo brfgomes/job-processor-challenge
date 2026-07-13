@@ -1,4 +1,5 @@
 using JobProcessor.Application.Abstractions;
+using JobProcessor.Application.Dtos;
 using JobProcessor.Domain;
 
 namespace JobProcessor.Application.UseCases;

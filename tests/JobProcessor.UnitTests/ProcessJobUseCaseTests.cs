@@ -1,3 +1,4 @@
+using JobProcessor.Application.Dtos;
 using JobProcessor.Application.UseCases;
 using JobProcessor.Domain;
 
