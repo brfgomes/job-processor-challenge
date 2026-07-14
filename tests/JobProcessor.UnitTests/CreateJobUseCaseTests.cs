@@ -1,6 +1,7 @@
 using JobProcessor.Application.Dtos;
 using JobProcessor.Application.UseCases;
 using JobProcessor.Domain;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace JobProcessor.UnitTests;
 
@@ -12,7 +13,7 @@ public class CreateJobUseCaseTests
 
     public CreateJobUseCaseTests()
     {
-        _useCase = new CreateJobUseCase(_repository, _queue);
+        _useCase = new CreateJobUseCase(_repository, _queue, NullLogger<CreateJobUseCase>.Instance);
     }
 
     [Fact]

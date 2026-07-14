@@ -1,6 +1,7 @@
 using JobProcessor.Application.Dtos;
 using JobProcessor.Application.UseCases;
 using JobProcessor.Domain;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace JobProcessor.UnitTests;
 
@@ -12,13 +13,13 @@ public class ProcessJobUseCaseTests
         Job.Create("SendEmail", """{"to":"user@example.com"}""", maxAttempts);
 
     private ProcessJobUseCase CreateUseCase(params FakeJobHandler[] handlers) =>
-        new(_repository, new FakeJobHandlerFactory(handlers));
+        new(_repository, new FakeJobHandlerFactory(handlers), NullLogger<ProcessJobUseCase>.Instance);
 
     [Fact]
     public async Task ExecuteAsync_WhenClaimFails_ReturnsSkippedWithoutResolvingHandler()
     {
         var factory = new FakeJobHandlerFactory();
-        var useCase = new ProcessJobUseCase(_repository, factory);
+        var useCase = new ProcessJobUseCase(_repository, factory, NullLogger<ProcessJobUseCase>.Instance);
 
         var result = await useCase.ExecuteAsync(Guid.NewGuid());
 

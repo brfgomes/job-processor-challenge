@@ -13,7 +13,7 @@ public sealed class JobCreatedConsumer(ProcessJobUseCase processJob, ILogger<Job
         var result = await processJob.ExecuteAsync(context.Message.JobId, context.CancellationToken);
 
         logger.LogInformation(
-            "Job {JobId} ({JobType}) processed with outcome {Outcome}",
+            "Job {JobId} of type {JobType} processed with outcome {Outcome}",
             context.Message.JobId, context.Message.Type, result.Outcome);
 
         // Retry is an immediate re-publish of JobCreated. MassTransit's delayed redelivery
