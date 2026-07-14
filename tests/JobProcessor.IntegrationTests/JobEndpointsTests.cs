@@ -23,7 +23,7 @@ public sealed class JobEndpointsTests(JobProcessorFixture fixture)
         var response = await fixture.ApiClient.PostAsJsonAsync("/jobs", new
         {
             type = "SendEmail",
-            payload = """{"to":"user@example.com"}""",
+            payload = new { to = "user@example.com" },
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
