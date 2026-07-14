@@ -1,5 +1,7 @@
 # JobProcessor
 
+![build](https://github.com/OWNER/REPO/actions/workflows/build-and-test.yml/badge.svg)
+
 A background job processing service built with .NET 8, MongoDB and RabbitMQ.
 
 > Technical challenge: expose an API that receives jobs for background processing, process them with one or more workers, support retries with a maximum attempt limit, handle concurrency between workers safely, and track job status end to end.
@@ -37,7 +39,7 @@ docker compose up --build
 
 | Service             | Address                                                            |
 | ------------------- | ------------------------------------------------------------------ |
-| API                 | http://localhost:8080 — Swagger UI at `/swagger`, health at `/health` |
+| API                 | http://localhost:8080 (Swagger UI at `/swagger`, health at `/health`) |
 | RabbitMQ management | http://localhost:15672 (guest/guest)                               |
 | MongoDB             | localhost:27017                                                    |
 
@@ -49,7 +51,7 @@ docker compose up --build --scale worker=3
 
 ### Creating a job
 
-`payload` is a **string containing raw JSON** — the API validates it is syntactically valid JSON and stores it as-is; only the handler interprets it:
+`payload` is a **string containing raw JSON**: the API validates it is syntactically valid JSON and stores it as-is; only the handler interprets it.
 
 ```bash
 curl -X POST http://localhost:8080/jobs \
@@ -94,7 +96,7 @@ curl -X POST http://localhost:8080/jobs \
 
 The job is retried until `maxAttempts` (3) and ends `Failed` with `attempts: 3` and `lastError` set.
 
-A job with an **unknown type** (no registered handler) fails immediately and permanently — retrying could never succeed, so the retry budget is not consumed (`attempts` stays 0).
+A job with an **unknown type** (no registered handler) fails immediately and permanently, since retrying could never succeed, so the retry budget is not consumed (`attempts` stays 0).
 
 ## Tests
 
@@ -102,7 +104,7 @@ A job with an **unknown type** (no registered handler) fails immediately and per
 dotnet test
 ```
 
-Unit tests cover the domain state machine, the use cases and the handler factory. Integration tests (Docker required) start real MongoDB and RabbitMQ containers via Testcontainers, host the API in-memory with `WebApplicationFactory`, run a worker host with the production DI wiring, and assert on the actual Mongo documents and RabbitMQ exchange — covering the happy path, the retry-until-terminal-failure path, and the publish contract.
+Unit tests cover the domain state machine, the use cases and the handler factory. Integration tests (Docker required) start real MongoDB and RabbitMQ containers via Testcontainers, host the API in-memory with `WebApplicationFactory`, run a worker host with the production DI wiring, and assert on the actual Mongo documents and RabbitMQ exchange, covering the happy path, the retry-until-terminal-failure path, and the publish contract.
 
 ## Architecture
 
@@ -128,14 +130,14 @@ MongoDB.Driver and MassTransit never leak into Domain or Application; those laye
 - **Status transitions are an explicit state machine inside the entity**, implemented as a transition table with private setters. The formal GoF State pattern was considered and rejected: the states have no divergent behavior, only transition constraints, so one class per state would add indirection without benefit.
 - **Strategy + Factory for job handlers.** Each job type has its own `IJobHandler`; the factory resolves it via .NET 8 keyed DI services (`GetKeyedService<IJobHandler>(jobType)`). New job types are added by registering a handler, without touching the worker (OCP). An unresolved type is a permanent failure.
 - **Concurrency via atomic claim.** Workers claim jobs with a single atomic `FindOneAndUpdate` (`Pending -> Processing`), so only one worker can win a job; the losers get `null` back, ack and skip. This also makes the consumer idempotent for duplicate deliveries: a job that is no longer `Pending` is skipped.
-- **Retry is an immediate re-publish of `JobCreated`**, not MassTransit delayed redelivery: delayed redelivery needs the RabbitMQ delayed-exchange plugin, and scheduled redelivery needs an external scheduler (Quartz) — both extra infrastructure for a simulated workload. Trade-off: no backoff between attempts, but the loop is bounded by the domain's `MaxAttempts`.
+- **Retry is an immediate re-publish of `JobCreated`**, not MassTransit delayed redelivery: delayed redelivery needs the RabbitMQ delayed-exchange plugin, and scheduled redelivery needs an external scheduler (Quartz), both extra infrastructure for a simulated workload. Trade-off: no backoff between attempts, but the loop is bounded by the domain's `MaxAttempts`.
 - **The `JobCreated` message contract lives in Application**, next to the `IJobQueue` port that publishes it. It is a plain record with no MassTransit reference; the bus wiring stays in Infrastructure. This keeps the port self-describing without breaking the layering rule.
 - **`payload` is a raw JSON string, not a typed object.** The API validates only that it parses as JSON; the shape is a contract between the client and the specific handler. A payload that doesn't match what the handler expects is a processing-time failure, not a creation-time one.
 - **Job type is not validated against a closed list at creation time.** The handler factory already treats an unknown type as a permanent processing failure; rejecting it at the API would duplicate that rule in two layers and couple the API to the current set of handlers.
-- **No secondary indexes on the `jobs` collection.** Every query filters by `_id` (which MongoDB indexes automatically) — including the atomic claim, where `Status` is a compare-and-swap guard on a single document, not a search predicate. An index with no query to serve is pure write cost; one should be added together with the first query that needs it.
-- **Business-event logs live in the Application use cases** via `ILogger<T>` (a pure abstraction, allowed in Application) with structured properties (`JobId`, `JobType`, `Attempt`, `MaxAttempts`). Serilog itself — sinks, enrichers, level overrides — is configured only in the Api/Worker composition roots.
+- **No secondary indexes on the `jobs` collection.** Every query filters by `_id` (which MongoDB indexes automatically), including the atomic claim, where `Status` is a compare-and-swap guard on a single document, not a search predicate. An index with no query to serve is pure write cost; one should be added together with the first query that needs it.
+- **Business-event logs live in the Application use cases** via `ILogger<T>` (a pure abstraction, allowed in Application) with structured properties (`JobId`, `JobType`, `Attempt`, `MaxAttempts`). Serilog itself (sinks, enrichers, level overrides) is configured only in the Api/Worker composition roots.
 - **Worker concurrency knobs** (`PrefetchCount`, `ConcurrentMessageLimit`) are exposed through `RabbitMq` configuration and applied to the receive endpoint.
-- **Deliberately not used:** MediatR, AutoMapper, generic repositories, CQRS, outbox pattern, Hangfire/Quartz. Considered and rejected as disproportionate to the scope; each would add indirection without solving a real problem for this service. The outbox trade-off is the visible one: the API persists the job and then publishes, so a crash between the two operations could leave a `Pending` job with no message — accepted for this scope, and recoverable by re-publishing `Pending` jobs.
+- **Deliberately not used:** MediatR, AutoMapper, generic repositories, CQRS, outbox pattern, Hangfire/Quartz. Considered and rejected as disproportionate to the scope; each would add indirection without solving a real problem for this service. The outbox trade-off is the visible one: the API persists the job and then publishes, so a crash between the two operations could leave a `Pending` job with no message. Accepted for this scope, and recoverable by re-publishing `Pending` jobs.
 
 ## Status model
 
