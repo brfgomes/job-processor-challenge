@@ -1,6 +1,6 @@
 # JobProcessor
 
-![build](https://github.com/OWNER/REPO/actions/workflows/build-and-test.yml/badge.svg)
+![build](https://github.com/brfgomes/job-processor-challenge/actions/workflows/build-and-test.yml/badge.svg)
 
 A background job processing service built with .NET 8, MongoDB and RabbitMQ.
 
