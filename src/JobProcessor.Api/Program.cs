@@ -35,7 +35,7 @@ builder.Services.AddSingleton(sp =>
     var options = sp.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
     var factory = new ConnectionFactory
     {
-        Uri = new Uri($"amqp://{options.Username}:{options.Password}@{options.Host}{options.VirtualHost}"),
+        Uri = new Uri($"amqp://{options.Username}:{options.Password}@{options.Host}:{options.Port}{options.VirtualHost}"),
     };
     return factory.CreateConnectionAsync();
 });
@@ -55,3 +55,7 @@ app.MapJobEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+// Exposes the implicit top-level-statements Program class to WebApplicationFactory<Program>
+// in the integration tests; it is internal by default.
+public partial class Program;

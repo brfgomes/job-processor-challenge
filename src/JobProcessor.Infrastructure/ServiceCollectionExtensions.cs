@@ -109,7 +109,7 @@ public static class ServiceCollectionExtensions
     {
         var options = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
 
-        busFactoryConfigurator.Host(options.Host, options.VirtualHost, hostConfigurator =>
+        busFactoryConfigurator.Host(options.Host, options.Port, options.VirtualHost, hostConfigurator =>
         {
             hostConfigurator.Username(options.Username);
             hostConfigurator.Password(options.Password);
