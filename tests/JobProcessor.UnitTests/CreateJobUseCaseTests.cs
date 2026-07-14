@@ -1,3 +1,4 @@
+using System.Text.Json;
 using JobProcessor.Application.Dtos;
 using JobProcessor.Application.UseCases;
 using JobProcessor.Domain;
@@ -16,10 +17,13 @@ public class CreateJobUseCaseTests
         _useCase = new CreateJobUseCase(_repository, _queue, NullLogger<CreateJobUseCase>.Instance);
     }
 
+    private static JsonElement CreatePayload() =>
+        JsonDocument.Parse("""{"to":"user@example.com"}""").RootElement;
+
     [Fact]
     public async Task ExecuteAsync_WithValidRequest_PersistsAndPublishesAndReturnsResponse()
     {
-        var request = new CreateJobRequest("SendEmail", """{"to":"user@example.com"}""");
+        var request = new CreateJobRequest("SendEmail", CreatePayload());
 
         var response = await _useCase.ExecuteAsync(request);
 
@@ -39,7 +43,7 @@ public class CreateJobUseCaseTests
     [Fact]
     public async Task ExecuteAsync_PersistsBeforePublishing()
     {
-        var request = new CreateJobRequest("SendEmail", """{"to":"user@example.com"}""");
+        var request = new CreateJobRequest("SendEmail", CreatePayload());
 
         await _useCase.ExecuteAsync(request);
 
@@ -50,7 +54,7 @@ public class CreateJobUseCaseTests
     [Fact]
     public async Task ExecuteAsync_WithInvalidType_ThrowsAndDoesNotPersistOrPublish()
     {
-        var request = new CreateJobRequest("", """{"to":"user@example.com"}""");
+        var request = new CreateJobRequest("", CreatePayload());
 
         await Assert.ThrowsAsync<ArgumentException>(() => _useCase.ExecuteAsync(request));
 

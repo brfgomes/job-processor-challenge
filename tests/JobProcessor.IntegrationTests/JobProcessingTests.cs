@@ -15,7 +15,7 @@ public sealed class JobProcessingTests(JobProcessorFixture fixture)
     {
         await fixture.EnsureWorkerRunningAsync();
 
-        var jobId = await PostJobAsync("SendEmail", """{"to":"user@example.com"}""");
+        var jobId = await PostJobAsync("SendEmail", new { to = "user@example.com" });
 
         var job = await WaitUntilTerminalAsync(jobId);
 
@@ -29,7 +29,7 @@ public sealed class JobProcessingTests(JobProcessorFixture fixture)
     {
         await fixture.EnsureWorkerRunningAsync();
 
-        var jobId = await PostJobAsync("GenerateReport", """{"shouldFail":true}""");
+        var jobId = await PostJobAsync("GenerateReport", new { shouldFail = true });
 
         var job = await WaitUntilTerminalAsync(jobId);
 
@@ -38,7 +38,7 @@ public sealed class JobProcessingTests(JobProcessorFixture fixture)
         Assert.NotNull(job.LastError);
     }
 
-    private async Task<Guid> PostJobAsync(string type, string payload)
+    private async Task<Guid> PostJobAsync(string type, object payload)
     {
         var response = await fixture.ApiClient.PostAsJsonAsync("/jobs", new { type, payload });
         response.EnsureSuccessStatusCode();

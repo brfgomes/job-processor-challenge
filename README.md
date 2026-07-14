@@ -6,6 +6,55 @@ A background job processing service built with .NET 8, MongoDB and RabbitMQ.
 
 > Technical challenge: expose an API that receives jobs for background processing, process them with one or more workers, support retries with a maximum attempt limit, handle concurrency between workers safely, and track job status end to end.
 
+## Quick Start
+
+1. Clone the repository and enter the folder:
+
+   ```bash
+   git clone https://github.com/brfgomes/job-processor-challenge.git
+   cd job-processor-challenge
+   ```
+
+2. Start everything (API, worker, MongoDB, RabbitMQ) with Docker Compose:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Confirm the services are up. Either check container status:
+
+   ```bash
+   docker compose ps
+   ```
+
+   or wait for the healthchecks to pass and then hit the API's own health endpoint:
+
+   ```bash
+   curl http://localhost:8080/health
+   ```
+
+   A `200 OK` with `Healthy` means the API can reach both MongoDB and RabbitMQ.
+
+4. Create a job. `payload` is a **JSON object**, whose shape is defined by the handler for the given `type`:
+
+   ```bash
+   curl -X POST http://localhost:8080/jobs \
+     -H "Content-Type: application/json" \
+     -d '{"type": "SendEmail", "payload": {"to": "user@example.com", "subject": "Hello"}}'
+   ```
+
+   This returns `201 Created` with a `Location: /jobs/{id}` header and a JSON body containing the job's `id`.
+
+5. Check the job's status using the `id` from the previous response:
+
+   ```bash
+   curl http://localhost:8080/jobs/{id}
+   ```
+
+   The `status` field starts as `Pending` and should reach `Completed` within a few seconds, once a worker picks it up and processes it.
+
+6. Explore the API interactively via Swagger at [http://localhost:8080/swagger](http://localhost:8080/swagger).
+
 ## How it works
 
 ```
@@ -31,11 +80,7 @@ Client -> GET /jobs/{id} -> current status, attempts, last error
 - xUnit, Testcontainers (tests)
 - Docker + Docker Compose
 
-## Running
-
-```bash
-docker compose up --build
-```
+## Running: further details
 
 | Service             | Address                                                            |
 | ------------------- | ------------------------------------------------------------------ |
@@ -51,23 +96,11 @@ docker compose up --build --scale worker=3
 
 ### Creating a job
 
-`payload` is a **string containing raw JSON**: the API validates it is syntactically valid JSON and stores it as-is; only the handler interprets it.
-
-```bash
-curl -X POST http://localhost:8080/jobs \
-  -H "Content-Type: application/json" \
-  -d '{"type": "SendEmail", "payload": "{\"to\": \"user@example.com\", \"subject\": \"Hello\"}"}'
-```
-
-Returns `201 Created` with a `Location: /jobs/{id}` header. An empty `type` or a `payload` that is not valid JSON returns `400` as RFC 9457 problem details.
+Returns `201 Created` with a `Location: /jobs/{id}` header. An empty `type` or a missing/null `payload` returns `400` as RFC 9457 problem details.
 
 Available job types: `SendEmail` and `GenerateReport` (both simulate work with a structured log and a short delay).
 
 ### Checking status
-
-```bash
-curl http://localhost:8080/jobs/{id}
-```
 
 ```json
 {
@@ -91,7 +124,7 @@ Handlers throw when the payload contains `"shouldFail": true`, exercising the re
 ```bash
 curl -X POST http://localhost:8080/jobs \
   -H "Content-Type: application/json" \
-  -d '{"type": "GenerateReport", "payload": "{\"shouldFail\": true}"}'
+  -d '{"type": "GenerateReport", "payload": {"shouldFail": true}}'
 ```
 
 The job is retried until `maxAttempts` (3) and ends `Failed` with `attempts: 3` and `lastError` set.
@@ -132,7 +165,7 @@ MongoDB.Driver and MassTransit never leak into Domain or Application; those laye
 - **Concurrency via atomic claim.** Workers claim jobs with a single atomic `FindOneAndUpdate` (`Pending -> Processing`), so only one worker can win a job; the losers get `null` back, ack and skip. This also makes the consumer idempotent for duplicate deliveries: a job that is no longer `Pending` is skipped.
 - **Retry is an immediate re-publish of `JobCreated`**, not MassTransit delayed redelivery: delayed redelivery needs the RabbitMQ delayed-exchange plugin, and scheduled redelivery needs an external scheduler (Quartz), both extra infrastructure for a simulated workload. Trade-off: no backoff between attempts, but the loop is bounded by the domain's `MaxAttempts`.
 - **The `JobCreated` message contract lives in Application**, next to the `IJobQueue` port that publishes it. It is a plain record with no MassTransit reference; the bus wiring stays in Infrastructure. This keeps the port self-describing without breaking the layering rule.
-- **`payload` is a raw JSON string, not a typed object.** The API validates only that it parses as JSON; the shape is a contract between the client and the specific handler. A payload that doesn't match what the handler expects is a processing-time failure, not a creation-time one.
+- **`payload` is accepted as a JSON object (`JsonElement`) at the API boundary** and serialized to the raw JSON string `Job.Payload` stores in the Domain, right before calling `Job.Create`. The API validates only that it is present; the shape is a contract between the client and the specific handler. A payload that doesn't match what the handler expects is a processing-time failure, not a creation-time one.
 - **Job type is not validated against a closed list at creation time.** The handler factory already treats an unknown type as a permanent processing failure; rejecting it at the API would duplicate that rule in two layers and couple the API to the current set of handlers.
 - **No secondary indexes on the `jobs` collection.** Every query filters by `_id` (which MongoDB indexes automatically), including the atomic claim, where `Status` is a compare-and-swap guard on a single document, not a search predicate. An index with no query to serve is pure write cost; one should be added together with the first query that needs it.
 - **Business-event logs live in the Application use cases** via `ILogger<T>` (a pure abstraction, allowed in Application) with structured properties (`JobId`, `JobType`, `Attempt`, `MaxAttempts`). Serilog itself (sinks, enrichers, level overrides) is configured only in the Api/Worker composition roots.
