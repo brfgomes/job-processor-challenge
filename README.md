@@ -191,3 +191,5 @@ All settings come from `appsettings.json`, overridable via environment variables
 | `RabbitMq__Host` / `Port` / `VirtualHost` / `Username` / `Password` | Broker connection |
 | `RabbitMq__PrefetchCount`        | Messages prefetched per worker (default 16) |
 | `RabbitMq__ConcurrentMessageLimit` | Messages processed concurrently per worker (default 8) |
+
+There is no `.env` file in this project: all default values, including the RabbitMQ credentials, are safe for local development and demonstration purposes. A real deployment would externalize secrets via environment variables or a secrets manager instead of committing them anywhere in the repository.
