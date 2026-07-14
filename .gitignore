@@ -58,3 +58,4 @@ nunit-*.xml
 
 # JetBrains Rider
 .idea/
+*.DotSettings.user
